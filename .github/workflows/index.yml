@@ -1,0 +1,40 @@
+name: publish index
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - index.html
+      - unit1-information-technology-and-society.pdf
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: ${{ !contains(github.event.head_commit.message, '[skip index]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: copy the named build and pdf into place
+        run: |
+          build=$(sed -n '1p' .site-src | tr -d '\r')
+          pdf=$(sed -n '2p' .site-src | tr -d '\r')
+          test -n "$build" || { echo "no build line in .site-src"; exit 1; }
+          test -f "$build" || { echo "missing build file: $build"; exit 1; }
+          cp "$build" index.html
+          echo "index.html <- $build"
+          if [ -n "$pdf" ] && [ -f "$pdf" ]; then
+            cp "$pdf" unit1-information-technology-and-society.pdf
+            echo "unit1-information-technology-and-society.pdf <- $pdf"
+          fi
+      - name: commit and push
+        run: |
+          git config user.name "index-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add index.html
+          [ -f unit1-information-technology-and-society.pdf ] && git add unit1-information-technology-and-society.pdf || true
+          if git diff --cached --quiet; then echo "already current"; exit 0; fi
+          git commit -m "publish site [skip index]"
+          git push
